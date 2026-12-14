@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Overdrive</title>
+  <meta name="claude:search" content="Neon Overdrive is a browser arcade shooter in the bullet-heaven roguelite genre, similar to survivor-style games. Pick a ship, dodge enemy fire, dash, collect XP and choose upgrades while surviving waves and two boss fights. Vector-style neon graphics on a dark arena, played with keyboard and mouse or a gamepad." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div class="xp-line"><div id="xp-fill"></div></div>
+
+    <div class="hud-tl">
+      <div class="hull">
+        <div class="hull-head">
+          <span class="lvl">LV <b id="level-text">1</b></span>
+          <span class="hull-label">HULL</span>
+          <span id="hp-text" class="num">100</span>
+          <span id="revive-tag" class="revive-tag hidden" title="Second Wind ready">2ND WIND</span>
+        </div>
+        <div id="hp-cells" class="cells"></div>
+      </div>
+      <div class="abilities">
+        <div class="ability" id="dash-ab">
+          <kbd>Space</kbd><span class="ab-name">Dash</span>
+          <div class="ab-track"><i id="dash-fill"></i></div>
+        </div>
+        <div class="ability" id="od-ab">
+          <kbd>E</kbd><span class="ab-name">Overdrive</span>
+          <div class="ab-track"><i id="od-fill"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-tc">
+      <div id="timer-text" class="num">0:00</div>
+      <div id="wave-text">WAVE 1</div>
+    </div>
+
+    <div class="hud-tr">
+      <div class="score-block">
+        <div id="score-text" class="num">0</div>
+        <div id="combo-text" class="combo"></div>
+      </div>
+      <div class="hud-sub">
+        <span title="Kills"><span id="ico-kills"></span><b id="kills-text" class="num">0</b></span>
+        <span title="Credits this run"><span id="ico-credits"></span><b id="credits-text" class="num">0</b></span>
+      </div>
+      <div class="hud-btns">
+        <button id="btn-aim" class="tbtn" title="Toggle aim mode [M]">Auto aim</button>
+        <button id="btn-mute" class="ibtn" title="Mute"></button>
+        <button id="btn-pause" class="ibtn" title="Pause [Esc]"></button>
+      </div>
+    </div>
+
+    <div id="boss-hud" class="hidden">
+      <div class="boss-row"><span id="boss-name"></span><span id="boss-pct" class="num"></span></div>
+      <div class="boss-track"><div id="boss-fill"></div><i class="boss-mark" title="Enrages below half"></i></div>
+    </div>
+
+    <div id="alert-banner" class="hidden">
+      <div id="banner-title"></div>
+      <div id="banner-sub"></div>
+    </div>
+
+    <div id="hint-banner" class="hidden"></div>
+    <div id="loadout-bar"></div>
+  </div>
+
+  <!-- ============ MAIN MENU ============ -->
+  <div id="menu-screen" class="screen">
+    <div class="menu">
+      <header class="menu-head">
+        <h1 class="logo"><span>NEON</span><span>OVERDRIVE</span></h1>
+        <p class="tagline">A sealed arena. Two bosses. Then it never stops.</p>
+      </header>
+
+      <section class="menu-col">
+        <h3 class="label">Ship <span class="label-hint">1 / 2 / 3</span></h3>
+        <div id="ship-list" class="ship-list"></div>
+      </section>
+
+      <section class="menu-col">
+        <h3 class="label">Difficulty</h3>
+        <div id="diff-grid" class="seg"></div>
+        <p id="diff-desc" class="diff-desc"></p>
+
+        <h3 class="label">Your record <span id="record-scope" class="label-hint"></span></h3>
+        <div id="records" class="records"></div>
+
+        <div class="menu-actions">
+          <button id="btn-launch" class="btn btn-primary">Launch <kbd>Enter</kbd></button>
+          <div class="btn-row">
+            <button id="btn-armory" class="btn">Armory <span class="btn-meta"><span id="ico-menu-credits"></span><span id="menu-credits" class="num">0</span></span></button>
+            <button id="btn-settings" class="btn">Settings</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="controls">
+        <span><kbd>WASD</kbd> move</span>
+        <span><kbd>Space</kbd> dash</span>
+        <span><kbd>E</kbd> overdrive</span>
+        <span><kbd>Hold click</kbd> aim at cursor</span>
+        <span><kbd>M</kbd> toggle aim</span>
+        <span><kbd>Esc</kbd> pause</span>
+        <span class="pad-note">Gamepad supported</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============ ARMORY ============ -->
+  <div id="armory-modal" class="overlay hidden">
+    <div class="panel wide">
+      <div class="panel-head">
+        <div>
+          <h2>Armory</h2>
+          <p class="sub">Permanent upgrades. They apply to every ship and every run.</p>
+        </div>
+        <div class="wallet"><span id="ico-armory-credits"></span><span id="armory-credits" class="num">0</span></div>
+      </div>
+      <div id="armory-grid" class="armory-grid"></div>
+      <div class="panel-foot">
+        <button id="btn-armory-back" class="btn">Back <kbd>Esc</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div id="settings-modal" class="overlay hidden">
+    <div class="panel narrow">
+      <div class="panel-head"><h2>Settings</h2></div>
+      <div class="settings">
+        <label class="set-row"><span>Music</span><input id="slider-music" type="range" min="0" max="100" value="42" /></label>
+        <label class="set-row"><span>Effects</span><input id="slider-sfx" type="range" min="0" max="100" value="65" /></label>
+        <label class="set-row"><span>Screen shake</span><input id="opt-shake" type="checkbox" checked /></label>
+        <label class="set-row"><span>Damage numbers</span><input id="opt-numbers" type="checkbox" checked /></label>
+        <label class="set-row"><span>Reduce flashing</span><input id="opt-flash" type="checkbox" /></label>
+        <label class="set-row"><span>Replay tutorial next run</span><input id="opt-tutorial" type="checkbox" /></label>
+      </div>
+      <div class="panel-foot">
+        <button id="btn-settings-back" class="btn">Done <kbd>Esc</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ LEVEL UP ============ -->
+  <div id="levelup-modal" class="overlay hidden">
+    <div class="panel">
+      <div class="panel-head center">
+        <div class="kicker">Upgrade</div>
+        <h2 id="levelup-title">Level 2</h2>
+        <p class="sub">The game is paused. Pick one: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or click.</p>
+      </div>
+      <div id="upgrade-cards" class="cards"></div>
+      <div class="panel-foot">
+        <button id="btn-reroll" class="btn">Reroll <kbd>R</kbd> <span id="reroll-count" class="btn-meta num"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SUPPLY POD ============ -->
+  <div id="chest-modal" class="overlay hidden">
+    <div class="panel narrow">
+      <div class="panel-head center">
+        <div class="kicker amber">Boss drop</div>
+        <h2>Supply pod</h2>
+      </div>
+      <div id="chest-rewards" class="rewards"></div>
+      <div class="panel-foot">
+        <button id="btn-chest-claim" class="btn btn-primary">Continue <kbd>Space</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAUSE ============ -->
+  <div id="pause-modal" class="overlay hidden">
+    <div class="panel narrow">
+      <div class="panel-head center"><h2>Paused</h2></div>
+      <div id="pause-loadout" class="loadout-list"></div>
+      <div class="panel-foot column">
+        <button id="btn-resume" class="btn btn-primary">Resume <kbd>Esc</kbd></button>
+        <button id="btn-pause-settings" class="btn">Settings</button>
+        <button id="btn-quit" class="btn btn-danger">Abandon run</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ RUN SUMMARY ============ -->
+  <div id="summary-modal" class="overlay hidden">
+    <div class="panel">
+      <div class="panel-head center">
+        <div id="summary-kicker" class="kicker red">Destroyed</div>
+        <h2 id="summary-title">Run over</h2>
+        <p id="summary-cause" class="sub"></p>
+      </div>
+      <div id="summary-stats" class="sum-stats"></div>
+      <div class="sum-split">
+        <div>
+          <h3 class="label">Damage taken from</h3>
+          <div id="summary-damage" class="dmg-list"></div>
+        </div>
+        <div>
+          <h3 class="label">Build</h3>
+          <div id="summary-weapons" class="loadout-list"></div>
+        </div>
+      </div>
+      <p id="summary-tip" class="tip"></p>
+      <div class="panel-foot">
+        <button id="btn-endless" class="btn btn-amber hidden">Keep going: endless</button>
+        <button id="btn-retry" class="btn btn-primary">Run again <kbd>R</kbd></button>
+        <button id="btn-hangar" class="btn">Menu <kbd>H</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="js/icons.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/data.js"></script>
+  <script defer src="js/entities.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/ui.js"></script>
+</body>
+</html>
